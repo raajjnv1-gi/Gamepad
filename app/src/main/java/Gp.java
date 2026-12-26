@@ -235,13 +235,14 @@ public class Gp {
             else if (k.equals("grab")) Grab.want = v.equals("1");
         }
         buildMap();
+        if (idMode.equals("xbox")) { RD[15] = 0x33; RD[17] = 0x34; RD[31] = 0x01; RD[33] = 0x32; RD[35] = 0x35; }
         for (Dev d : devices())
             System.out.println("device: " + d.name + " vid=" + Integer.toHexString(d.vid) + " pid=" + Integer.toHexString(d.pid) + " handlers=" + d.h.trim() + " uniq=" + d.uniq);
         String name = "VirtualPad";
         int vid = 0x1209, pid = 0x4750, ver = 1;
         if (idMode.equals("xbox")) {
             name = "Xbox 360 Controller";
-            vid = 0x045e; pid = 0x02dd; ver = 0x0110;
+            vid = 0x045e; pid = 0x028e; ver = 0x0110;
         } else if (idMode.equals("clone")) {
             Dev src = null;
             for (Dev d : devices()) {
