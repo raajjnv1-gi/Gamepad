@@ -11,7 +11,7 @@ public class Gp {
     static double accX, accY, sx, sy, sens = 0.06, dz = 0.12, smooth = 0.5;
     static long wheelUntil;
     static boolean enabled = true, invY = false, moveDpad = false;
-    static String trig = "both", only = null, idMode = "clone", srcKey = "2.4g";
+    static String trig = "both", only = null, idMode = "xbox", srcKey = "2.4g";
     static RandomAccessFile uhid;
 
     static class Dev {
@@ -237,7 +237,10 @@ public class Gp {
             System.out.println("device: " + d.name + " vid=" + Integer.toHexString(d.vid) + " pid=" + Integer.toHexString(d.pid) + " handlers=" + d.h.trim() + " uniq=" + d.uniq);
         String name = "VirtualPad";
         int vid = 0x1209, pid = 0x4750, ver = 1;
-        if (idMode.equals("clone")) {
+        if (idMode.equals("xbox")) {
+            name = "Xbox 360 Controller";
+            vid = 0x045e; pid = 0x02dd; ver = 0x0110;
+        } else if (idMode.equals("clone")) {
             Dev src = null;
             for (Dev d : devices()) {
                 if (d.uniq.equals("gpbridge") || !d.name.toLowerCase().contains(srcKey)) continue;

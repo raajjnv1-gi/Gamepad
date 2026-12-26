@@ -42,13 +42,11 @@ public class MainActivity extends Activity {
         root.setPadding(p, p, p, p);
         sv.addView(root);
         setContentView(sv);
-
         TextView title = tv("Gamepad Bridge");
         title.setTextSize(24);
         root.addView(title);
         status = tv("");
         root.addView(status);
-
         root.addView(btn("1. Check / allow Shizuku", new View.OnClickListener() { public void onClick(View v) { check(true); } }));
         root.addView(btn("Open Shizuku app", new View.OnClickListener() { public void onClick(View v) {
             Intent i = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
@@ -58,25 +56,22 @@ public class MainActivity extends Activity {
         root.addView(btn("STOP gamepad", new View.OnClickListener() { public void onClick(View v) {
             run("[ -f " + PID + " ] && kill $(cat " + PID + ") && echo Stopped || echo 'Not running'"); } }));
         root.addView(btn("Refresh log", new View.OnClickListener() { public void onClick(View v) { run("cat " + LOG); } }));
-
         root.addView(tv("\nSettings (saved automatically)"));
         sSens = seek(root, "Look sensitivity", 60, sp.getInt("sens", 12), 200.0, "sens");
         sDz = seek(root, "Stick deadzone boost", 50, sp.getInt("dz", 12), 100.0, "dz");
         sSm = seek(root, "Look smoothing", 90, sp.getInt("sm", 50), 100.0, "sm");
-
         root.addView(tv("Shoot/Aim mode (try the others if the game ignores L2/R2)"));
         spTrig = spin(root, new String[]{"Both (default)", "Analog axis only", "Button only"}, "trig");
         root.addView(tv("WASD acts as"));
         spMove = spin(root, new String[]{"Left stick (gameplay)", "D-pad (menus)"}, "move");
-        root.addView(tv("Controller identity (try the other one if the game ignores it)"));
-        spId = spin(root, new String[]{"Copy CX dongle identity", "Generic VirtualPad"}, "id");
+        root.addView(tv("Controller identity"));
+        spId = spin(root, new String[]{"Xbox 360 Controller", "Copy CX dongle identity", "Generic VirtualPad"}, "id");
         cbInv = new CheckBox(this);
         cbInv.setText("Invert vertical look");
         cbInv.setChecked(sp.getBoolean("inv", false));
         cbInv.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton c, boolean v) { sp.edit().putBoolean("inv", v).apply(); } });
         root.addView(cbInv);
-
         root.addView(tv("\nLog"));
         logv = tv("");
         logv.setTextIsSelectable(true);
@@ -87,7 +82,6 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); if (status != null) check(false); }
 
     TextView tv(String s) { TextView t = new TextView(this); t.setText(s); t.setTextSize(15); return t; }
-
     Button btn(String s, View.OnClickListener l) { Button b = new Button(this); b.setText(s); b.setOnClickListener(l); return b; }
 
     SeekBar seek(LinearLayout root, final String name, int max, int val, final double div, final String key) {
@@ -97,10 +91,7 @@ public class MainActivity extends Activity {
         s.setMax(max);
         s.setProgress(val);
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar sb, int v, boolean u) {
-                t.setText(name + ": " + (v / div));
-                sp.edit().putInt(key, v).apply();
-            }
+            public void onProgressChanged(SeekBar sb, int v, boolean u) { t.setText(name + ": " + (v / div)); sp.edit().putInt(key, v).apply(); }
             public void onStartTrackingTouch(SeekBar sb) { }
             public void onStopTrackingTouch(SeekBar sb) { }
         });
@@ -121,16 +112,10 @@ public class MainActivity extends Activity {
     }
 
     boolean running() { try { return Shizuku.pingBinder(); } catch (Throwable t) { return false; } }
-
-    boolean allowed() {
-        try { return Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED; } catch (Throwable t) { return false; }
-    }
+    boolean allowed() { try { return Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED; } catch (Throwable t) { return false; } }
 
     void check(boolean ask) {
-        if (!running()) {
-            status.setText("Shizuku is NOT running. Open Shizuku, tap 'Start via Wireless debugging', then come back.");
-            return;
-        }
+        if (!running()) { status.setText("Shizuku is NOT running. Open Shizuku, tap 'Start via Wireless debugging', then come back."); return; }
         if (!allowed()) {
             status.setText("Shizuku is running. Permission needed.");
             if (ask) { try { Shizuku.requestPermission(1); } catch (Throwable t) { status.setText("Error: " + t); } }
@@ -141,12 +126,15 @@ public class MainActivity extends Activity {
 
     String args() {
         String[] trig = {"both", "axis", "button"};
+        int ip = spId.getSelectedItemPosition();
+        String id = ip == 1 ? "clone" : ip == 2 ? "generic" : "xbox";
         return "sens=" + (sSens.getProgress() / 200.0)
             + " dz=" + (sDz.getProgress() / 100.0)
             + " smooth=" + (sSm.getProgress() / 100.0)
             + " trig=" + trig[spTrig.getSelectedItemPosition()]
             + " move=" + (spMove.getSelectedItemPosition() == 1 ? "dpad" : "stick")
-            + " invy=" + (cbInv.isChecked() ? 1 : 0) + " id=" + (spId.getSelectedItemPosition() == 1 ? "generic" : "clone");
+            + " invy=" + (cbInv.isChecked() ? 1 : 0)
+            + " id=" + id;
     }
 
     void start() {
