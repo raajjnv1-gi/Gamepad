@@ -11,7 +11,7 @@ public class Gp {
     static double accX, accY, sx, sy, sens = 0.06, dz = 0.12, smooth = 0.5;
     static long wheelUntil;
     static boolean enabled = true, invY = false, moveDpad = false;
-    static String trig = "both", only = null, idMode = "xbox", srcKey = "2.4g";
+    static String trig = "both", only = null, idMode = "generic", srcKey = "2.4g";
     static RandomAccessFile uhid;
 
     static class Dev {
@@ -112,7 +112,7 @@ public class Gp {
         synchronized (LK) {
             if (type == 1) {
                 if (val == 2) return;
-                if (code == 88 && val == 1) { enabled = !enabled; down.clear(); System.out.println("bridge enabled=" + enabled); return; }
+                if (code == 88 && val == 1) { enabled = !enabled; down.clear(); Grab.set(enabled); System.out.println("bridge enabled=" + enabled); return; }
                 if (val != 0) down.add(code); else down.remove(code);
             } else if (type == 2) {
                 if (code == 0) accX += val; else if (code == 1) accY += val;
@@ -128,6 +128,7 @@ public class Gp {
         FileInputStream in = null;
         try {
             in = new FileInputStream(path);
+            Grab.attach(path, in, srcKey, enabled);
             while (true) {
                 int off = 0;
                 while (off < sz) { int n = in.read(b, off, sz - off); if (n < 0) return; off += n; }
@@ -136,7 +137,7 @@ public class Gp {
         } catch (IOException e) {
             System.out.println("lost " + path + ": " + e);
         } finally {
-            active.remove(path);
+            active.remove(path); Grab.detach(path);
             synchronized (LK) { down.clear(); }
             try { if (in != null) in.close(); } catch (IOException e) { }
         }
@@ -231,6 +232,7 @@ public class Gp {
             else if (k.equals("only")) only = v.toLowerCase();
             else if (k.equals("id")) idMode = v;
             else if (k.equals("src")) srcKey = v.toLowerCase();
+            else if (k.equals("grab")) Grab.want = v.equals("1");
         }
         buildMap();
         for (Dev d : devices())
@@ -269,6 +271,7 @@ public class Gp {
                     final String p = e.getKey();
                     if (active.add(p)) {
                         System.out.println("reading " + p + " (" + e.getValue() + ")");
+                        Grab.names.put(p, e.getValue());
                         Thread t = new Thread(new Runnable() { public void run() { readDev(p); } });
                         t.setDaemon(true); t.start();
                     }
