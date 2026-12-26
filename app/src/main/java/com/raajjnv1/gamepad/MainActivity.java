@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     SharedPreferences sp;
     TextView status, logv;
     SeekBar sSens, sDz, sSm;
-    Spinner spTrig, spMove;
+    Spinner spTrig, spMove, spId;
     CheckBox cbInv;
     Handler ui = new Handler(Looper.getMainLooper());
 
@@ -68,6 +68,8 @@ public class MainActivity extends Activity {
         spTrig = spin(root, new String[]{"Both (default)", "Analog axis only", "Button only"}, "trig");
         root.addView(tv("WASD acts as"));
         spMove = spin(root, new String[]{"Left stick (gameplay)", "D-pad (menus)"}, "move");
+        root.addView(tv("Controller identity (try the other one if the game ignores it)"));
+        spId = spin(root, new String[]{"Copy CX dongle identity", "Generic VirtualPad"}, "id");
         cbInv = new CheckBox(this);
         cbInv.setText("Invert vertical look");
         cbInv.setChecked(sp.getBoolean("inv", false));
@@ -144,7 +146,7 @@ public class MainActivity extends Activity {
             + " smooth=" + (sSm.getProgress() / 100.0)
             + " trig=" + trig[spTrig.getSelectedItemPosition()]
             + " move=" + (spMove.getSelectedItemPosition() == 1 ? "dpad" : "stick")
-            + " invy=" + (cbInv.isChecked() ? 1 : 0);
+            + " invy=" + (cbInv.isChecked() ? 1 : 0) + " id=" + (spId.getSelectedItemPosition() == 1 ? "generic" : "clone");
     }
 
     void start() {

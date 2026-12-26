@@ -11,8 +11,14 @@ public class Gp {
     static double accX, accY, sx, sy, sens = 0.06, dz = 0.12, smooth = 0.5;
     static long wheelUntil;
     static boolean enabled = true, invY = false, moveDpad = false;
-    static String trig = "both", only = null;
+    static String trig = "both", only = null, idMode = "clone", srcKey = "2.4g";
     static RandomAccessFile uhid;
+
+    static class Dev {
+        String name = "", h = "", uniq = "";
+        int vid, pid, ver;
+        List<String> ev = new ArrayList<String>();
+    }
 
     static final int[] RD = {
         0x05,0x01, 0x09,0x05, 0xA1,0x01,
@@ -36,18 +42,16 @@ public class Gp {
 
     // bits: 0=A 1=B 3=X 4=Y 6=L1 7=R1 8=L2 9=R2 10=Select 11=Start 13=L3 14=R3
     static void buildMap() {
-        m(0, 18, 57, 28);     // E, Space, Enter -> A (pick up / confirm)
-        m(1, 34, 14);         // G, Backspace -> B (grenade / back)
-        m(3, 19, 45);         // R, X -> X (reload)
-        m(4, 33);             // F -> Y (melee / turret)
-        m(6, 15, 50);         // Tab, M -> L1 (map)
-        m(7, 16, 2, 3);       // Q, 1, 2 -> R1 (switch weapon)
-        m(10, 25);            // P -> Select
-        m(11, 1);             // Esc -> Start (menu)
-        m(13, 42);            // Left Shift -> L3 (sprint)
-        m(14, 29, 46, 274);   // Left Ctrl, C, Middle click -> R3 (crouch)
-        // L2/R2 in build(): Right click / Left Alt = aim, Left click / Right Ctrl = shoot
-        // D-pad: arrows, Z (left), V (right). F12 = pause/resume.
+        m(0, 18, 57, 28);
+        m(1, 34, 14);
+        m(3, 19, 45);
+        m(4, 33);
+        m(6, 15, 50);
+        m(7, 16, 2, 3);
+        m(10, 25);
+        m(11, 1);
+        m(13, 42);
+        m(14, 29, 46, 274);
     }
 
     static boolean has(int... c) { for (int x : c) if (down.contains(x)) return true; return false; }
@@ -138,42 +142,68 @@ public class Gp {
         }
     }
 
-    static Map<String, String> scan() {
-        Map<String, String> out = new LinkedHashMap<String, String>();
+    static List<Dev> devices() {
+        List<Dev> out = new ArrayList<Dev>();
         try {
             BufferedReader r = new BufferedReader(new FileReader("/proc/bus/input/devices"));
-            String name = "", h = "", l;
+            Dev d = new Dev();
+            String l;
             while (true) {
                 l = r.readLine();
                 if (l == null || l.isEmpty()) {
-                    if (!name.isEmpty() && !name.contains("VirtualPad")
-                            && (only == null || name.toLowerCase().contains(only))) {
-                        for (String t : h.trim().split("\\s+")) if (t.startsWith("event")) out.put("/dev/input/" + t, name);
+                    if (!d.name.isEmpty()) {
+                        for (String t : d.h.trim().split("\\s+")) if (t.startsWith("event")) d.ev.add("/dev/input/" + t);
+                        out.add(d);
                     }
-                    name = ""; h = "";
+                    d = new Dev();
                     if (l == null) break;
                     continue;
                 }
-                if (l.startsWith("N: Name=")) name = l.substring(8).replace("\"", "");
-                else if (l.startsWith("H: Handlers=")) h = l.substring(12);
+                if (l.startsWith("N: Name=")) d.name = l.substring(8).replace("\"", "");
+                else if (l.startsWith("H: Handlers=")) d.h = l.substring(12);
+                else if (l.startsWith("U: Uniq=")) d.uniq = l.substring(8).trim();
+                else if (l.startsWith("I: ")) {
+                    for (String t : l.substring(3).trim().split("\\s+")) {
+                        int i = t.indexOf('=');
+                        if (i < 0) continue;
+                        try {
+                            int v = Integer.parseInt(t.substring(i + 1), 16);
+                            if (t.startsWith("Vendor")) d.vid = v;
+                            else if (t.startsWith("Product")) d.pid = v;
+                            else if (t.startsWith("Version")) d.ver = v;
+                        } catch (NumberFormatException e) { }
+                    }
+                }
             }
             r.close();
         } catch (IOException e) { System.out.println("cannot read /proc/bus/input/devices: " + e); }
-        if (out.isEmpty()) {
-            File[] fs = new File("/dev/input").listFiles();
-            if (fs != null) for (File f : fs) if (f.getName().startsWith("event") && f.canRead()) out.put(f.getPath(), "?");
+        return out;
+    }
+
+    static Map<String, String> scan() {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        for (Dev d : devices()) {
+            if (d.uniq.equals("gpbridge")) continue;
+            if (only != null && !d.name.toLowerCase().contains(only)) continue;
+            for (String p : d.ev) out.put(p, d.name);
         }
         return out;
     }
 
-    static void create() throws IOException {
+    static void put(ByteBuffer b, int off, String s, int max) {
+        byte[] x = s.getBytes();
+        System.arraycopy(x, 0, b.array(), off, Math.min(x.length, max));
+    }
+
+    static void create(String name, int vid, int pid, int ver) throws IOException {
         ByteBuffer b = ByteBuffer.allocate(SZ).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(0, 11);
-        byte[] nm = "VirtualPad".getBytes();
-        System.arraycopy(nm, 0, b.array(), 4, nm.length);
+        put(b, 4, name, 127);
+        put(b, 132, "gpbridge", 63);
+        put(b, 196, "gpbridge", 63);
         b.putShort(260, (short) RD.length);
         b.putShort(262, (short) 3);
-        b.putInt(264, 0x1209); b.putInt(268, 0x4750); b.putInt(272, 1); b.putInt(276, 0);
+        b.putInt(264, vid); b.putInt(268, pid); b.putInt(272, ver); b.putInt(276, 0);
         for (int i = 0; i < RD.length; i++) b.put(280 + i, (byte) RD[i]);
         uhid.write(b.array());
     }
@@ -199,18 +229,33 @@ public class Gp {
             else if (k.equals("move")) moveDpad = v.equals("dpad");
             else if (k.equals("trig")) trig = v;
             else if (k.equals("only")) only = v.toLowerCase();
+            else if (k.equals("id")) idMode = v;
+            else if (k.equals("src")) srcKey = v.toLowerCase();
         }
         buildMap();
+        for (Dev d : devices())
+            System.out.println("device: " + d.name + " vid=" + Integer.toHexString(d.vid) + " pid=" + Integer.toHexString(d.pid) + " handlers=" + d.h.trim() + " uniq=" + d.uniq);
+        String name = "VirtualPad";
+        int vid = 0x1209, pid = 0x4750, ver = 1;
+        if (idMode.equals("clone")) {
+            Dev src = null;
+            for (Dev d : devices()) {
+                if (d.uniq.equals("gpbridge") || !d.name.toLowerCase().contains(srcKey)) continue;
+                if (src == null || (d.h.contains("js") && !src.h.contains("js"))) src = d;
+            }
+            if (src != null) { name = src.name; vid = src.vid; pid = src.pid; ver = src.ver; }
+            else System.out.println("WARNING: no device matching '" + srcKey + "' found, using generic identity");
+        }
         try {
             uhid = new RandomAccessFile("/dev/uhid", "rw");
-            create();
+            create(name, vid, pid, ver);
         } catch (Exception e) {
             System.out.println("FAILED to create virtual gamepad: " + e);
             System.out.println("This device blocks /dev/uhid for the shell user.");
             return;
         }
-        System.out.println("virtual gamepad created. sens=" + sens + " dz=" + dz + " smooth=" + smooth
-            + " trig=" + trig + " dpadMove=" + moveDpad + " invY=" + invY);
+        System.out.println("virtual gamepad created as '" + name + "' vid=" + Integer.toHexString(vid) + " pid=" + Integer.toHexString(pid)
+            + " sens=" + sens + " dz=" + dz + " smooth=" + smooth + " trig=" + trig);
         Thread rd = new Thread(new Runnable() { public void run() {
             try { byte[] t = new byte[SZ]; while (uhid.read(t) > 0) { } } catch (IOException e) { } } });
         rd.setDaemon(true); rd.start();
