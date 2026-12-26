@@ -4,7 +4,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class Grab {
-    static boolean want = true;
+    static boolean want = false;
     static final int EVIOCGRAB = 0x40044590;
     static final Map<String, String> names = new ConcurrentHashMap<String, String>();
     static final Map<String, FileDescriptor> fds = new ConcurrentHashMap<String, FileDescriptor>();

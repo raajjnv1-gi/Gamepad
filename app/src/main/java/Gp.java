@@ -4,6 +4,7 @@ import java.util.*;
 
 public class Gp {
     static final int SZ = 4376;
+    static int evN, sentN;
     static final Object LK = new Object();
     static final Set<Integer> down = new HashSet<Integer>();
     static final Map<Integer, Integer> MAP = new HashMap<Integer, Integer>();
@@ -111,6 +112,7 @@ public class Gp {
     static void handle(int type, int code, int val) {
         synchronized (LK) {
             if (type == 1) {
+                if (val != 2 && evN++ < 40) System.out.println("key " + code + "=" + val);
                 if (val == 2) return;
                 if (code == 88 && val == 1) { enabled = !enabled; down.clear(); Grab.set(enabled); System.out.println("bridge enabled=" + enabled); return; }
                 if (val != 0) down.add(code); else down.remove(code);
@@ -293,7 +295,7 @@ public class Gp {
             Thread.sleep(4);
             byte[] rep;
             synchronized (LK) { rep = build(); }
-            if (last == null || !Arrays.equals(rep, last)) { send(rep); last = rep; }
+            if (last == null || !Arrays.equals(rep, last)) { send(rep); last = rep; if (sentN++ < 60) System.out.println("report " + Arrays.toString(rep)); }
         }
     }
 }
